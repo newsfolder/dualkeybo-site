@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>듀얼키보 써 보기 — 한글로 떠올리고, 영어 자판으로 치기</title>
+<style>
+  :root {
+    --paper: #F4EFE6; --surface: #FBF7EF; --ink: #2A2420; --ink-soft: #6B625A; --rule: #DDD3C3;
+    --accent: #7B3F86; --on-accent: #FFFFFF; --accent-soft: #EADDEA;
+    --board: #D1D3D9; --key: #FFFFFF; --func: #ABB0BC; --press: #C4C7CF; --edge: #898A8D; --kink: #000; --ksoft: #6E6E73;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #1C1C20; --surface: #26262B; --ink: #F1ECE4; --ink-soft: #ABA49B; --rule: #3A3A40;
+      --accent: #D3A6DE; --on-accent: #1B1020; --accent-soft: #4A3550;
+      --board: #232325; --key: #5A5A5E; --func: #3A3A3C; --press: #6E6E73; --edge: #000; --kink: #FFF; --ksoft: #E0E0E5;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink);
+    font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 18px 48px; }
+  h1 { font-family: "Nanum Myeongjo", "Noto Serif KR", "AppleMyungjo", "Batang", serif; font-weight: 700;
+    font-size: clamp(26px, 5vw, 36px); margin: 0 0 6px; letter-spacing: -0.5px; }
+  h1 small { font-family: inherit; font-size: 0.42em; color: var(--accent); vertical-align: super; margin-left: 4px; letter-spacing: 0; }
+  .lead { color: var(--ink-soft); margin: 0 0 18px; font-size: 16px; line-height: 1.55; }
+  .card { background: var(--surface); border: 1px solid var(--rule); border-radius: 18px; padding: 16px 18px; margin-bottom: 14px; }
+  .privacy { display: flex; gap: 10px; align-items: flex-start; background: var(--accent-soft); border: 0; font-size: 14px; line-height: 1.5; }
+  .privacy b { color: var(--ink); }
+  .seg { display: inline-flex; background: var(--paper); border: 1px solid var(--rule); border-radius: 999px; padding: 3px; gap: 2px; }
+  .seg button { border: 0; background: none; color: var(--ink); font: inherit; font-weight: 700; font-size: 14px; padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  .out-label { font-size: 13px; color: var(--ink-soft); margin: 12px 0 4px; }
+  .out-main { font-size: clamp(26px, 6vw, 38px); font-weight: 700; min-height: 1.3em; word-break: break-all; letter-spacing: 0.5px; }
+  .out-sub { font-size: 18px; color: var(--ink-soft); min-height: 1.3em; word-break: break-all; }
+  .caret { display: inline-block; width: 2px; height: 0.9em; background: var(--accent); vertical-align: -0.1em; margin-left: 2px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+  .btn { border: 1px solid var(--rule); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700;
+    padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+  .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .hint { font-size: 12.5px; color: var(--ink-soft); }
+
+  /* 자판 — 앱의 「기본형」과 같은 모양, 회색 */
+  .board { background: var(--board); border-radius: 14px; padding: 8px 1.5%; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  .krow { display: flex; gap: 0; }
+  .krow.indent { padding: 0 5%; }
+  .key { flex: 1 1 0; position: relative; margin: 3px 2px; height: 54px; border-radius: 8px; background: var(--key);
+    box-shadow: 0 1px 0 var(--edge); border: 0; color: var(--kink); cursor: pointer; padding: 0; font: inherit; }
+  .key.func { background: var(--func); }
+  .key.down, .key:active { background: var(--press); }
+  .key .big { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-38%); text-align: center; font-size: 21px; line-height: 1; }
+  .key .small { position: absolute; top: 4px; right: 6px; font-size: 12px; font-weight: 500; color: var(--ksoft); line-height: 1; }
+  .key .label { font-size: 13px; font-weight: 700; }
+  .key.w15 { flex-grow: 1.5; } .key.w4 { flex-grow: 4; } .key.w2 { flex-grow: 2; }
+  .key.on { background: var(--accent-soft); }
+  .key.lock { background: var(--accent); color: var(--on-accent); }
+
+  .conv input { width: 100%; font: inherit; font-size: 20px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); }
+  .conv .res { font-size: 24px; font-weight: 700; margin-top: 8px; word-break: break-all; min-height: 1.2em; }
+  .ex { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .ex button { border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 999px; cursor: pointer; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  footer { margin-top: 24px; font-size: 13px; color: var(--ink-soft); line-height: 1.6; }
+  @media (max-width: 420px) { .key { height: 48px; margin: 3px 1.5px; } .key .big { font-size: 18px; } .key .small { font-size: 10.5px; top: 3px; right: 4px; } }
+</style>
+<style>nav.site{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin:0 0 18px;padding-bottom:10px;border-bottom:1px solid var(--rule)}nav.site a{color:var(--ink-soft);text-decoration:none}nav.site a[aria-current]{color:var(--accent);font-weight:700}.dl{display:inline-block;background:var(--accent);color:var(--on-accent);border-radius:999px;padding:10px 18px;font-weight:700;text-decoration:none;opacity:.6}</style>
+<link rel="canonical" href="https://newsfolder.github.io/dualkeybo-site/try/">
+</head>
+<body>
+<main>
+  <nav class="site" aria-label="사이트 메뉴"><a href="/dualkeybo-site/">홈</a><a href="/dualkeybo-site/try/" aria-current="page">써 보기</a><a href="/dualkeybo-site/samsung-keyboard-hangul-english/">삼성 키보드에서</a><a href="/dualkeybo-site/compare/">비교</a><a href="/dualkeybo-site/guides/">안내 글</a><a href="/dualkeybo-site/download/">받기</a></nav>
+  <h1>듀얼키보 <small>Dualkeybo</small></h1>
+  <p class="lead">한 칸에 두 글자. 한글로 떠올리고, 영어 자판으로 칩니다.<br>아래 자판을 눌러 보세요. 컴퓨터 자판으로 쳐도 됩니다.</p>
+
+  <div class="card privacy" role="note">
+    <span aria-hidden="true">🔒</span>
+    <div><b>친 글자는 이 페이지 안에만 있어요.</b> 어디로도 보내지 않고 저장하지 않습니다. 새로고침하면 사라져요.
+    실제로 쓸 영문 조합은 여기 말고 폰에서 듀얼키보로 바로 치세요.</div>
+  </div>
+
+  <section class="card" aria-label="써 보기">
+    <div class="seg" role="group" aria-label="큰 글자 언어">
+      <button type="button" id="m-en" aria-pressed="true">영어로 치기</button>
+      <button type="button" id="m-ko" aria-pressed="false">한글로 치기</button>
+    </div>
+    <div class="out-label" id="lab-main">실제로 입력되는 글자</div>
+    <div class="out-main" id="out-main" aria-live="polite"></div>
+    <div class="out-label" id="lab-sub">한글로 읽으면</div>
+    <div class="out-sub" id="out-sub"></div>
+    <div class="row-actions">
+      <button type="button" class="btn" id="b-clear">모두 지우기</button>
+      <button type="button" class="btn" id="b-copy">복사</button>
+      <span class="hint" id="copy-hint"></span>
+    </div>
+  </section>
+
+  <div class="board" id="board" aria-label="듀얼키보 자판 (기본형)"></div>
+
+  <section class="card conv" style="margin-top:14px" aria-label="한글 단어 바꿔 보기">
+    <h2>한글 단어를 영어 자판으로 치면?</h2>
+    <input id="conv-in" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+           placeholder="예: 한강" aria-label="한글 단어">
+    <div class="res" id="conv-out" aria-live="polite"></div>
+    <div class="ex" id="ex"></div>
+    <p class="hint">쌍자음(ㄲ ㄸ ㅃ ㅆ ㅉ)은 Shift를 눌러 치므로 대문자로 나옵니다. 예: 김치찌개 → rlaclWlro</p>
+  </section>
+
+  
+  <footer>
+    듀얼키보는 키 한 칸에 큰 글자(실제로 입력되는 언어)와 작은 글자(같은 자리의 다른 언어)를 함께 보여 주는 안드로이드 키보드입니다.<br>
+    이 페이지는 듀얼키보의 「기본형」 자판과 같은 배열로 만들었습니다. 단어를 고쳐 주거나 다른 언어로 바꾸지 않습니다. 자리 그대로 입력합니다.
+  <br><a href="/dualkeybo-site/privacy/">개인정보처리방침</a> · <a href="/dualkeybo-site/contact/">문의</a> · report.app.problem@gmail.com<br>듀얼키보(Dualkeybo): 키마다 한글과 영어를 함께 보여 주는 안드로이드 키보드</footer>
+</main>
+
+<script>
+// 듀얼키보 웹 체험 — 두벌식 한글 조합·분해 (앱 HangulComposer 와 같은 규칙)
+// 입력·출력은 이 파일 안에서만 계산한다. 네트워크·저장 없음.
+(function (root) {
+  const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+  const JUNG = ["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅘ","ㅙ","ㅚ","ㅛ","ㅜ","ㅝ","ㅞ","ㅟ","ㅠ","ㅡ","ㅢ","ㅣ"];
+  const JONG = ["","ㄱ","ㄲ","ㄳ","ㄴ","ㄵ","ㄶ","ㄷ","ㄹ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅁ","ㅂ","ㅄ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+  const V2 = { "ㅗㅏ":"ㅘ","ㅗㅐ":"ㅙ","ㅗㅣ":"ㅚ","ㅜㅓ":"ㅝ","ㅜㅔ":"ㅞ","ㅜㅣ":"ㅟ","ㅡㅣ":"ㅢ" };
+  const J2 = { "ㄱㅅ":"ㄳ","ㄴㅈ":"ㄵ","ㄴㅎ":"ㄶ","ㄹㄱ":"ㄺ","ㄹㅁ":"ㄻ","ㄹㅂ":"ㄼ","ㄹㅅ":"ㄽ","ㄹㅌ":"ㄾ","ㄹㅍ":"ㄿ","ㄹㅎ":"ㅀ","ㅂㅅ":"ㅄ" };
+  const J2R = {}; for (const k in J2) J2R[J2[k]] = [k[0], k[1]];
+  const V2R = {}; for (const k in V2) V2R[V2[k]] = k;
+  const isVowel = c => JUNG.includes(c);
+  const isCons = c => CHO.includes(c) || ["ㄳ","ㄵ","ㄶ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅄ"].includes(c);
+  const canJong = c => JONG.includes(c) && c !== "";
+
+  function syl(cho, jung, jong) {
+    return String.fromCharCode(0xAC00 + (CHO.indexOf(cho) * 21 + JUNG.indexOf(jung)) * 28 + JONG.indexOf(jong || ""));
+  }
+
+  /** 자모 나열 → 한글 (예: ㄱㅏㅁㅈㅏ → 감자) */
+  function compose(jamo) {
+    let out = "", cho = null, jung = null, jong = null;
+    const flush = () => {
+      if (cho && jung) out += syl(cho, jung, jong);
+      else { if (cho) out += cho; if (jung) out += jung; if (jong) out += jong; }
+      cho = jung = jong = null;
+    };
+    for (const c of jamo) {
+      if (isVowel(c)) {
+        if (jong) {
+          // 받침을 다음 글자 첫소리로 넘김 (겹받침은 뒤쪽만)
+          let keep = "", move = jong;
+          if (J2R[jong]) { keep = J2R[jong][0]; move = J2R[jong][1]; }
+          jong = keep || null; flush(); cho = move; jung = c;
+        } else if (jung) {
+          if (V2[jung + c] && !(cho === null && false)) jung = V2[jung + c];
+          else { flush(); jung = c; }
+        } else jung = c;
+      } else if (CHO.includes(c)) {
+        if (cho && jung) {
+          if (jong) {
+            if (J2[jong + c]) jong = J2[jong + c];
+            else { flush(); cho = c; }
+          } else if (canJong(c)) jong = c;
+          else { flush(); cho = c; }
+        } else { flush(); cho = c; }
+      } else { flush(); out += c; }
+    }
+    flush();
+    return out;
+  }
+
+  /** 한글 → 자모 나열 (겹모음·겹받침은 키 두 번으로 풀어 씀) */
+  function decompose(text) {
+    let s = "";
+    for (const ch of text) {
+      const v = ch.charCodeAt(0) - 0xAC00;
+      if (v >= 0 && v < 11172) {
+        s += CHO[Math.floor(v / 588)];
+        const j = JUNG[Math.floor(v / 28) % 21]; s += V2R[j] || j;
+        const t = JONG[v % 28]; s += J2R[t] ? J2R[t].join("") : t;
+      } else if (V2R[ch]) s += V2R[ch];
+      else if (J2R[ch]) s += J2R[ch].join("");
+      else s += ch;
+    }
+    return s;
+  }
+
+  /** 레이아웃: { keyId: [base, shift] } 두 개(한국어, 영어)로 변환표를 만든다 */
+  function makeMaps(ko, en) {
+    const jamo2key = {}, key2jamo = {};
+    for (const id in ko) {
+      const [b, s] = ko[id];
+      if (en[id]) {
+        if (!(b in jamo2key)) jamo2key[b] = en[id][0];
+        if (s !== b && !(s in jamo2key)) jamo2key[s] = en[id][1];
+        key2jamo[en[id][0]] = b; key2jamo[en[id][1]] = s;
+      }
+    }
+    return { jamo2key, key2jamo };
+  }
+
+  /** 한글 → 영어 자판으로 친 글자 (예: 감자 → rkawk) */
+  function toKeys(text, maps) {
+    let out = "";
+    for (const c of decompose(text)) out += maps.jamo2key[c] ?? c;
+    return out;
+  }
+
+  /** 영어 자판으로 친 글자 → 한글로 읽기 (예: rkawk → 감자) */
+  function toHangul(keys, maps) {
+    let jamo = "";
+    for (const c of keys) jamo += maps.key2jamo[c] ?? c;
+    return compose(jamo);
+  }
+
+  const api = { compose, decompose, makeMaps, toKeys, toHangul };
+  if (typeof module !== "undefined") module.exports = api; else root.Hangul = api;
+})(this);
+
+</script>
+<script>
+(function () {
+  "use strict";
+  const LAYOUT = {"ko": {"q": ["ㅂ", "ㅃ"], "w": ["ㅈ", "ㅉ"], "e": ["ㄷ", "ㄸ"], "r": ["ㄱ", "ㄲ"], "t": ["ㅅ", "ㅆ"], "y": ["ㅛ", "ㅛ"], "u": ["ㅕ", "ㅕ"], "i": ["ㅑ", "ㅑ"], "o": ["ㅐ", "ㅒ"], "p": ["ㅔ", "ㅖ"], "a": ["ㅁ", "ㅁ"], "s": ["ㄴ", "ㄴ"], "d": ["ㅇ", "ㅇ"], "f": ["ㄹ", "ㄹ"], "g": ["ㅎ", "ㅎ"], "h": ["ㅗ", "ㅗ"], "j": ["ㅓ", "ㅓ"], "k": ["ㅏ", "ㅏ"], "l": ["ㅣ", "ㅣ"], "z": ["ㅋ", "ㅋ"], "x": ["ㅌ", "ㅌ"], "c": ["ㅊ", "ㅊ"], "v": ["ㅍ", "ㅍ"], "b": ["ㅠ", "ㅠ"], "n": ["ㅜ", "ㅜ"], "m": ["ㅡ", "ㅡ"]}, "en": {"q": ["q", "Q"], "w": ["w", "W"], "e": ["e", "E"], "r": ["r", "R"], "t": ["t", "T"], "y": ["y", "Y"], "u": ["u", "U"], "i": ["i", "I"], "o": ["o", "O"], "p": ["p", "P"], "a": ["a", "A"], "s": ["s", "S"], "d": ["d", "D"], "f": ["f", "F"], "g": ["g", "G"], "h": ["h", "H"], "j": ["j", "J"], "k": ["k", "K"], "l": ["l", "L"], "z": ["z", "Z"], "x": ["x", "X"], "c": ["c", "C"], "v": ["v", "V"], "b": ["b", "B"], "n": ["n", "N"], "m": ["m", "M"], "1": ["1", "!"], "2": ["2", "@"], "3": ["3", "#"], "4": ["4", "$"], "5": ["5", "%"], "6": ["6", "^"], "7": ["7", "&"], "8": ["8", "*"], "9": ["9", "("], "0": ["0", ")"], "-": ["-", "_"], "=": ["=", "+"], "[": ["[", "{"], "]": ["]", "}"], ";": [";", ":"], "'": ["'", "\""], "\\": ["\\", "|"], ",": [",", "<"], ".": [".", ">"], "/": ["/", "?"], "`": ["`", "~"], "x1": ["@", "@"]}};
+  const KO = LAYOUT.ko, EN = LAYOUT.en;
+  const maps = Hangul.makeMaps(KO, EN);
+
+  // 상태는 이 변수에만. 저장·전송 없음.
+  let keys = "";            // 영어 자판으로 친 글자 그대로 (예: rkawk)
+  let big = "en";           // 큰 글자 언어
+  let shift = false, lock = false, lastShift = 0;
+
+  const $ = id => document.getElementById(id);
+  const ROWS = [
+    "q w e r t y u i o p".split(" "),
+    "a s d f g h j k l".split(" "),
+    ["SHIFT", ..."z x c v b n m".split(" "), "BKSP"],
+    ["LANG", "SPACE", "CLEAR"],
+  ];
+
+  function render() {
+    const hangul = Hangul.toHangul(keys, maps);
+    const main = big === "en" ? keys : hangul;
+    const sub = big === "en" ? hangul : keys;
+    $("out-main").textContent = main.replace(/ /g, " ");
+    const c = document.createElement("span"); c.className = "caret"; $("out-main").appendChild(c);
+    $("out-sub").textContent = sub;
+    $("lab-main").textContent = big === "en" ? "실제로 입력되는 글자 (영어)" : "보이는 글자 (한글)";
+    $("lab-sub").textContent = big === "en" ? "한글로 읽으면" : "실제로는 영어 자판으로 이렇게 쳐요";
+    drawBoard();
+  }
+
+  function label(id, sh) {
+    const L = big === "en" ? EN : KO, S = big === "en" ? KO : EN;
+    return { b: (L[id] || [id, id])[sh ? 1 : 0], s: (S[id] || ["", ""])[sh ? 1 : 0] };
+  }
+
+  function drawBoard() {
+    const board = $("board"); board.textContent = "";
+    ROWS.forEach((row, ri) => {
+      const r = document.createElement("div"); r.className = "krow" + (ri === 1 ? " indent" : "");
+      row.forEach(id => {
+        const k = document.createElement("button"); k.type = "button"; k.className = "key"; k.dataset.id = id;
+        if (id === "SHIFT") {
+          k.className += " func w15" + (lock ? " lock" : shift ? " on" : "");
+          k.innerHTML = '<span class="label">⇧</span>'; k.setAttribute("aria-label", lock ? "Shift 고정" : shift ? "Shift 켜짐" : "Shift");
+        } else if (id === "BKSP") {
+          k.className += " func w15"; k.innerHTML = '<span class="label">⌫</span>'; k.setAttribute("aria-label", "지우기");
+        } else if (id === "LANG") {
+          k.className += " func w2"; k.innerHTML = '<span class="label">' + (big === "en" ? "A ⇄ 한" : "한 ⇄ A") + "</span>";
+          k.setAttribute("aria-label", "큰 글자 바꾸기");
+        } else if (id === "SPACE") {
+          k.className += " w4"; k.innerHTML = '<span class="label">' + (big === "en" ? "English" : "한국어") + "</span>";
+          k.setAttribute("aria-label", "띄어쓰기");
+        } else if (id === "CLEAR") {
+          k.className += " func w2"; k.innerHTML = '<span class="label">모두 지움</span>';
+        } else {
+          const t = label(id, shift || lock);
+          const b = document.createElement("span"); b.className = "big"; b.textContent = t.b;
+          const s = document.createElement("span"); s.className = "small"; s.textContent = t.s;
+          k.append(b, s);
+          k.setAttribute("aria-label", t.b + ", 짝 " + t.s);
+        }
+        r.appendChild(k);
+      });
+      board.appendChild(r);
+    });
+  }
+
+  function press(id) {
+    if (id === "SHIFT") {
+      const now = Date.now();
+      if (lock) { lock = false; shift = false; }
+      else if (shift && now - lastShift < 350) { lock = true; }
+      else shift = !shift;
+      lastShift = now; render(); return;
+    }
+    if (id === "BKSP") { keys = keys.slice(0, -1); render(); return; }
+    if (id === "LANG") { big = big === "en" ? "ko" : "en"; syncSeg(); render(); return; }
+    if (id === "SPACE") { keys += " "; render(); return; }
+    if (id === "CLEAR") { keys = ""; render(); return; }
+    const sh = shift || lock;
+    keys += EN[id] ? EN[id][sh ? 1 : 0] : id;
+    if (shift && !lock) shift = false;
+    render();
+  }
+
+  function syncSeg() {
+    $("m-en").setAttribute("aria-pressed", String(big === "en"));
+    $("m-ko").setAttribute("aria-pressed", String(big === "ko"));
+  }
+
+  $("board").addEventListener("click", e => {
+    const k = e.target.closest(".key"); if (k) press(k.dataset.id);
+  });
+  $("m-en").onclick = () => { big = "en"; syncSeg(); render(); };
+  $("m-ko").onclick = () => { big = "ko"; syncSeg(); render(); };
+  $("b-clear").onclick = () => { keys = ""; render(); };
+  $("b-copy").onclick = () => {
+    const text = big === "en" ? keys : Hangul.toHangul(keys, maps);
+    const done = () => { $("copy-hint").textContent = "복사했어요. 실제로 쓸 조합은 폰에서 듀얼키보로 바로 치는 것이 좋아요."; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => {});
+  };
+
+  // 컴퓨터 자판: 자리(code) 기준으로 같은 키를 누른 것처럼
+  document.addEventListener("keydown", e => {
+    if (e.target && e.target.id === "conv-in") return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    let id = null;
+    if (/^Key[A-Z]$/.test(e.code)) id = e.code.slice(3).toLowerCase();
+    else if (e.code === "Backspace") id = "BKSP";
+    else if (e.code === "Space") id = "SPACE";
+    if (!id) return;
+    e.preventDefault();
+    if (id.length === 1) {
+      const sh = e.shiftKey || lock;
+      keys += EN[id][sh ? 1 : 0];
+      shift = false; render();
+    } else press(id);
+    const el = document.querySelector('.key[data-id="' + id + '"]');
+    if (el) { el.classList.add("down"); setTimeout(() => el.classList.remove("down"), 120); }
+  });
+
+  // 한글 단어 바꿔 보기
+  const conv = () => { $("conv-out").textContent = Hangul.toKeys($("conv-in").value, maps); };
+  $("conv-in").addEventListener("input", conv);
+  ["한강", "감자", "고마워", "김치찌개", "하늘고양이"].forEach(w => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = w;
+    b.onclick = () => { $("conv-in").value = w; conv(); };
+    $("ex").appendChild(b);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
